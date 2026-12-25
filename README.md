@@ -31,7 +31,7 @@ go build -o crawldown ./cmd/crawldown
 ### Using Go Install
 
 ```bash
-go install github.com/Hex29A/crawldown/cmd/crawldown@latest
+go install github.com/hex29a/crawldown/cmd/crawldown@latest
 ```
 
 ### Pre-built Binaries
@@ -128,6 +128,7 @@ crawldown <URL or FILE> [flags]
 | `--allow-domain` | | Additional domains to crawl | none |
 | `--verbose` | `-v` | Enable detailed logging | `false` |
 | `--insecure` | `-k` | Skip TLS certificate verification | `false` |
+| `--ignore-robots` | | Crawl pages that robots.txt disallows | `false` |
 | `--user-agent` | | Custom User-Agent string for HTTP requests | browser-like |
 | `--source-url` | | Original source URL (metadata for local file mode) | none |
 | `--version` | | Print version information and exit | `false` |
@@ -150,11 +151,14 @@ go build -ldflags "-X main.version=v0.3.0 -X main.commit=$(git rev-parse --short
 
 ### URL Patterns
 
-URL patterns support wildcards:
+A pattern without `*` matches any URL that contains it. With `*` (any sequence
+of characters) the pattern has to match the whole URL, or the path and query if
+it starts with `/`. Quote patterns so the shell does not expand them.
+
 - `*/blog/*` - Match any URL with `/blog/` in the path
 - `*/tag/*` - Exclude tag pages
-- `*.pdf` - Match PDF files
-- `/api/*` - Match API documentation
+- `*.pdf` - Match URLs ending in `.pdf`
+- `/api/*` - Match paths starting with `/api/`
 
 ## Output Structure
 

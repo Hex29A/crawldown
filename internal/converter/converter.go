@@ -6,6 +6,7 @@ import (
 	"time"
 
 	md "github.com/JohannesKaufmann/html-to-markdown"
+	"gopkg.in/yaml.v3"
 )
 
 // ToMarkdown converts HTML to markdown
@@ -21,22 +22,16 @@ func ToMarkdown(html string) (string, error) {
 
 // FormatWithFrontmatter adds frontmatter to markdown
 func FormatWithFrontmatter(title, url, markdown, excerpt string) string {
-	frontmatter := fmt.Sprintf(`---
-source_url: %s
-title: %s
-crawled_at: %s`,
-		url,
-		title,
-		time.Now().UTC().Format(time.RFC3339))
+	// The YAML library quotes and escapes whatever the page put in these values.
+	// Marshalling a struct of strings and a time cannot fail.
+	meta, _ := yaml.Marshal(struct {
+		SourceURL string    `yaml:"source_url"`
+		Title     string    `yaml:"title"`
+		CrawledAt time.Time `yaml:"crawled_at"`
+		Excerpt   string    `yaml:"excerpt,omitempty"`
+	}{url, title, time.Now().UTC().Truncate(time.Second), strings.ReplaceAll(excerpt, "\n", " ")})
 
-	if excerpt != "" {
-		// Escape quotes in excerpt
-		excerpt = strings.ReplaceAll(excerpt, `"`, `\"`)
-		excerpt = strings.ReplaceAll(excerpt, "\n", " ")
-		frontmatter += fmt.Sprintf("\nexcerpt: \"%s\"", excerpt)
-	}
-
-	frontmatter += "\n---\n\n"
+	frontmatter := "---\n" + string(meta) + "---\n\n"
 
 	// Ensure title as H1
 	content := strings.TrimSpace(markdown)

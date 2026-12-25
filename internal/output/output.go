@@ -8,16 +8,19 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // Manager manages output files and organization
 type Manager struct {
-	outputDir      string
-	siteDir        string
-	baseURL        string
-	domain         string
-	filenameCounts map[string]int
-	pages          []PageInfo
+	outputDir     string
+	siteDir       string
+	baseURL       string
+	domain        string
+	usedFilenames map[string]bool
+	pages         []PageInfo
 
 	// Merge mode fields
 	mergeMode       bool
@@ -56,12 +59,13 @@ func New(outputDir, baseURL string) (*Manager, error) {
 	}
 
 	return &Manager{
-		outputDir:      outputDir,
-		siteDir:        siteDir,
-		baseURL:        baseURL,
-		domain:         domain,
-		filenameCounts: make(map[string]int),
-		pages:          []PageInfo{},
+		outputDir: outputDir,
+		siteDir:   siteDir,
+		baseURL:   baseURL,
+		domain:    domain,
+		// index.md is reserved for the table of contents.
+		usedFilenames: map[string]bool{"index": true},
+		pages:         []PageInfo{},
 	}, nil
 }
 
@@ -231,7 +235,7 @@ func (m *Manager) generateFilename(pageURL, title string) string {
 
 	path := strings.Trim(parsed.Path, "/")
 	if path == "" {
-		return "index.md"
+		return m.makeUnique("home") + ".md"
 	}
 
 	// Use last segment
@@ -251,22 +255,36 @@ func (m *Manager) generateFilename(pageURL, title string) string {
 	return m.makeUnique(slug) + ".md"
 }
 
+// makeUnique returns basename, or basename with the first free number appended.
 func (m *Manager) makeUnique(basename string) string {
-	key := basename
-	if count, exists := m.filenameCounts[key]; exists {
-		m.filenameCounts[key] = count + 1
-		return fmt.Sprintf("%s-%d", basename, count+1)
+	name := basename
+	for n := 2; m.usedFilenames[name]; n++ {
+		name = fmt.Sprintf("%s-%d", basename, n)
 	}
-	m.filenameCounts[key] = 1
-	return basename
+	m.usedFilenames[name] = true
+	return name
 }
+
+// Letters that do not decompose into an ASCII letter plus an accent.
+var transliterations = strings.NewReplacer("æ", "ae", "ø", "o", "ß", "ss", "đ", "d", "ł", "l", "þ", "th")
 
 func slugify(text string) string {
 	// Convert to lowercase
-	slug := strings.ToLower(text)
+	slug := transliterations.Replace(strings.ToLower(text))
+
+	// Strip accents (å -> a, ö -> o)
+	slug = strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, norm.NFD.String(slug))
 
 	// Remove special characters
-	reg := regexp.MustCompile(`[^a-z0-9\s-]`)
+	reg := regexp.MustCompile(`[^a-z0-9 -]`)
 	slug = reg.ReplaceAllString(slug, "")
 
 	// Replace spaces with hyphens

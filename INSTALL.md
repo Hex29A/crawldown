@@ -23,7 +23,7 @@ Download from https://go.dev/dl/
 
 ```bash
 # Navigate to project
-cd /home/martincr/Dev/Personal/CrawlDown-Go
+cd crawldown
 
 # Download dependencies
 go mod tidy

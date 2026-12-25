@@ -5,6 +5,9 @@
 *.so
 *.dylib
 
+# Release builds (published as GitHub release assets)
+/dist/
+
 # Output directories
 /output/
 *.log
