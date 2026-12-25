@@ -81,6 +81,7 @@ CrawlDown on the saved file.`,
 	rootCmd.Flags().StringSliceVar(&cfg.AllowedDomains, "allow-domain", []string{}, "Additional domains to crawl")
 	rootCmd.Flags().BoolVarP(&cfg.Verbose, "verbose", "v", false, "Enable verbose logging")
 	rootCmd.Flags().BoolVarP(&cfg.InsecureTLS, "insecure", "k", false, "Skip TLS certificate verification")
+	rootCmd.Flags().BoolVar(&cfg.IgnoreRobots, "ignore-robots", false, "Crawl pages that robots.txt disallows")
 	rootCmd.Flags().BoolVarP(&cfg.Merge, "merge", "m", false, "Merge all pages into bundled markdown files (optimized for NotebookLM)")
 	rootCmd.Flags().IntVar(&cfg.MergeBatchSize, "merge-batch-size", 50, "Number of pages per merged file")
 	rootCmd.Flags().StringVar(&cfg.UserAgent, "user-agent", config.DefaultUserAgent, "Custom User-Agent string for HTTP requests")

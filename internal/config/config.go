@@ -13,6 +13,7 @@ type Config struct {
 	IncludePatterns []string
 	Verbose         bool
 	InsecureTLS     bool
+	IgnoreRobots    bool
 	Merge           bool
 	MergeBatchSize  int
 	UserAgent       string

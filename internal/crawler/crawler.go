@@ -2,9 +2,11 @@ package crawler
 
 import (
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/gocolly/colly/v2"
@@ -60,6 +62,9 @@ func (c *Crawler) Start() error {
 
 	// Start crawling
 	if err := collector.Visit(c.config.StartURL); err != nil {
+		if errors.Is(err, colly.ErrRobotsTxtBlocked) {
+			return fmt.Errorf("failed to start crawl: %w (use --ignore-robots to override)", err)
+		}
 		return fmt.Errorf("failed to start crawl: %w", err)
 	}
 
@@ -110,7 +115,9 @@ func (c *Crawler) createCollector() *colly.Collector {
 	// Set user agent
 	collector.UserAgent = c.config.UserAgent
 
-	// Respect robots.txt
+	// colly ignores robots.txt unless told otherwise
+	collector.IgnoreRobotsTxt = c.config.IgnoreRobots
+
 	collector.AllowURLRevisit = false
 
 	// Handle links
@@ -120,7 +127,9 @@ func (c *Crawler) createCollector() *colly.Collector {
 
 		// Check if should follow
 		if c.shouldCrawl(absoluteURL) {
-			e.Request.Visit(link)
+			if err := e.Request.Visit(link); errors.Is(err, colly.ErrRobotsTxtBlocked) {
+				c.logger.PageSkipped(absoluteURL, "blocked by robots.txt")
+			}
 		}
 	})
 
@@ -195,7 +204,7 @@ func (c *Crawler) shouldCrawl(urlStr string) bool {
 
 	// Check exclude patterns
 	for _, pattern := range c.config.ExcludePatterns {
-		if strings.Contains(urlStr, pattern) {
+		if matchPattern(pattern, parsed) {
 			c.logger.PageSkipped(urlStr, fmt.Sprintf("matches exclude pattern: %s", pattern))
 			return false
 		}
@@ -205,7 +214,7 @@ func (c *Crawler) shouldCrawl(urlStr string) bool {
 	if len(c.config.IncludePatterns) > 0 {
 		matches := false
 		for _, pattern := range c.config.IncludePatterns {
-			if strings.Contains(urlStr, pattern) {
+			if matchPattern(pattern, parsed) {
 				matches = true
 				break
 			}
@@ -226,6 +235,22 @@ func (c *Crawler) shouldCrawl(urlStr string) bool {
 	}
 
 	return false
+}
+
+// matchPattern reports whether a URL matches an include or exclude pattern.
+// Without "*" the pattern is a substring of the URL. With "*" it has to match
+// the whole URL, or the path and query when the pattern starts with "/".
+func matchPattern(pattern string, u *url.URL) bool {
+	target := u.String()
+	if !strings.Contains(pattern, "*") {
+		return strings.Contains(target, pattern)
+	}
+	if strings.HasPrefix(pattern, "/") {
+		target = u.RequestURI()
+	}
+	expr := "^" + strings.ReplaceAll(regexp.QuoteMeta(pattern), `\*`, ".*") + "$"
+	matched, _ := regexp.MatchString(expr, target)
+	return matched
 }
 
 func (c *Crawler) getAllowedDomains() []string {

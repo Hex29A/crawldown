@@ -14,6 +14,7 @@ func Extract(html, url string) (title, content, excerpt string, err error) {
 
 	// Extract title
 	title = doc.Find("title").First().Text()
+	title = strings.Join(strings.Fields(title), " ")
 	if title == "" {
 		title = "Untitled"
 	}
@@ -48,7 +49,7 @@ func Extract(html, url string) (title, content, excerpt string, err error) {
 		contentHTML, _ = doc.Find("body").Html()
 	}
 
-	return strings.TrimSpace(title), strings.TrimSpace(contentHTML), excerpt, nil
+	return title, strings.TrimSpace(contentHTML), excerpt, nil
 }
 
 func extractExcerpt(doc *goquery.Document) string {
@@ -66,8 +67,8 @@ func extractExcerpt(doc *goquery.Document) string {
 	if p := doc.Find("p").First(); p.Length() > 0 {
 		text := p.Text()
 		if len(text) > 50 {
-			if len(text) > 200 {
-				return text[:200] + "..."
+			if runes := []rune(text); len(runes) > 200 {
+				return string(runes[:200]) + "..."
 			}
 			return text
 		}

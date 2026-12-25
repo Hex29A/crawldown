@@ -120,6 +120,12 @@ func (p *Processor) ProcessDirectory(dirPath string) error {
 
 // IsLocalPath returns true if the given string looks like a local file or directory path
 func IsLocalPath(path string) bool {
+	// Web addresses are never local, even when they end in .html
+	lower := strings.ToLower(path)
+	if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+		return false
+	}
+
 	// Check for file:// scheme
 	if strings.HasPrefix(path, "file://") {
 		return true

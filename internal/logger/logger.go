@@ -21,7 +21,7 @@ type Logger struct {
 // New creates a new Logger
 func New(outputDir string, verbose bool) (*Logger, error) {
 	logPath := filepath.Join(outputDir, "crawl.log")
-	
+
 	// Create output directory
 	if err := os.MkdirAll(outputDir, 0755); err != nil {
 		return nil, fmt.Errorf("failed to create output directory: %w", err)

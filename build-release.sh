@@ -84,7 +84,8 @@ else
     echo ""
 fi
 
-echo "To upload to GitHub:"
+echo "Pushing a v* tag builds and publishes these automatically."
+echo "To upload by hand:"
 echo "1. Create release at https://github.com/Hex29A/crawldown/releases/new"
 echo "2. Tag: v${VERSION}"
 echo "3. Upload all files from ${OUTPUT_DIR}/"
