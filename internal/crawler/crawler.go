@@ -23,6 +23,13 @@ type Crawler struct {
 	logger  *logger.Logger
 	output  *output.Manager
 	visited map[string]bool
+	queue   []pendingLink
+}
+
+// pendingLink is a link waiting to be visited from the page it was found on.
+type pendingLink struct {
+	page *colly.Request
+	href string
 }
 
 // New creates a new Crawler
@@ -68,8 +75,17 @@ func (c *Crawler) Start() error {
 		return fmt.Errorf("failed to start crawl: %w", err)
 	}
 
-	// Wait for crawling to finish
+	// One page at a time and breadth first, so that every page is reached by
+	// its shortest path and the depth limit counts link steps from the start.
 	collector.Wait()
+	for len(c.queue) > 0 {
+		next := c.queue[0]
+		c.queue = c.queue[1:]
+		if err := next.page.Visit(next.href); errors.Is(err, colly.ErrRobotsTxtBlocked) {
+			c.logger.PageSkipped(next.page.AbsoluteURL(next.href), "blocked by robots.txt")
+		}
+		collector.Wait()
+	}
 
 	// Create index (only in normal mode)
 	if !c.output.IsMergeMode() {
@@ -86,8 +102,10 @@ func (c *Crawler) Start() error {
 
 func (c *Crawler) createCollector() *colly.Collector {
 	options := []colly.CollectorOption{
-		colly.MaxDepth(c.config.MaxDepth),
-		colly.Async(false),
+		// colly counts the start page as depth 1 and treats 0 as unlimited
+		colly.MaxDepth(c.config.MaxDepth + 1),
+		// colly v2.1.0 is asynchronous whatever the argument to Async is
+		colly.Async(),
 	}
 
 	// Add allowed domains
@@ -127,9 +145,7 @@ func (c *Crawler) createCollector() *colly.Collector {
 
 		// Check if should follow
 		if c.shouldCrawl(absoluteURL) {
-			if err := e.Request.Visit(link); errors.Is(err, colly.ErrRobotsTxtBlocked) {
-				c.logger.PageSkipped(absoluteURL, "blocked by robots.txt")
-			}
+			c.queue = append(c.queue, pendingLink{page: e.Request, href: link})
 		}
 	})
 
