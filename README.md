@@ -143,6 +143,8 @@ go build -ldflags "-X main.version=v0.3.0 -X main.commit=$(git rev-parse --short
 ```
 ### Depth Levels Explained
 
+Depth is the number of link steps from the start page, along the shortest path.
+
 - `--depth 0` - Only crawl the specified URL
 - `--depth 1` - Crawl specified URL + direct links
 - `--depth 2` - Crawl up to 2 levels deep
